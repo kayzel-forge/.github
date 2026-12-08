@@ -21,4 +21,25 @@ jobs:
     secrets: inherit
 ```
 
+## Build cache
+
+`.github/actions/build-cache` writes a job's cache result as a notice annotation titled `build-cache`, which Astrarium's Builds page reads to chart cache hit rate and cold against warm job time. Give it one value per line from the steps that restore the job's cache, such as an `actions/cache` or `setup-*` step's `cache-hit` output. Every value `true` writes `hit`, none writes `miss`, and a mix writes `partial`. Empty values are left out, so a cache step that was skipped or failed adds nothing, and a job where all are empty writes no notice. Case and whitespace are ignored.
+
+Put it last in the job with `if: always()`, so a failed build still reports how warm it started. Annotate only a cache that covers most of the job's time: the Builds page compares job durations, and a hit on a small cache next to a cold dependency install would be counted as a warm run.
+
+```yaml
+      - uses: actions/setup-node@v6
+        id: node
+        with: { node-version: 24, cache: npm }
+      # ... build steps ...
+      - name: Report build cache
+        if: always()
+        uses: kayzel-forge/.github/.github/actions/build-cache@main
+        with:
+          hits: |
+            ${{ steps.node.outputs.cache-hit }}
+```
+
+Coolify deploys need no step: Astrarium reads their cache from the Coolify build log.
+
 This repo is public so the org profile and these workflows are readable by every org repo. It runs no jobs itself, and public repos cannot use the homelab runners.

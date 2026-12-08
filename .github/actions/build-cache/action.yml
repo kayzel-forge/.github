@@ -1,0 +1,27 @@
+name: Build cache
+description: >-
+  Writes the job's build cache result as a notice titled build-cache, which Astrarium's Builds page reads:
+  hit when every listed value is true, miss when none is, partial between, and nothing when every value is empty.
+inputs:
+  hits:
+    description: >-
+      One value per line, each true, false, or empty: a step's cache-hit output or any step's own output.
+      Case and surrounding whitespace are ignored. An empty line is a cache that did not report, and is left out.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        HITS: ${{ inputs.hits }}
+      run: |
+        total=0 hit=0
+        while IFS= read -r v; do
+          v=$(printf %s "$v" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          [ -n "$v" ] || continue
+          total=$((total + 1))
+          [ "$v" != true ] || hit=$((hit + 1))
+        done <<< "$HITS"
+        [ "$total" -gt 0 ] || exit 0
+        if [ "$hit" -eq "$total" ]; then result=hit; elif [ "$hit" -eq 0 ]; then result=miss; else result=partial; fi
+        echo "::notice title=build-cache::$result"
